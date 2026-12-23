@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>香港發財燒臘 - 叫號系統 (電視＋鍵盤專用版)</title>
+  <style>
+    :root {
+      --bg-primary: #4a0404;
+      --bg-secondary: #2b0101;
+      --card-bg: rgba(0, 0, 0, 0.35);
+      --accent: #facc15;
+      --text-main: #fffbeb;
+      --text-muted: #fde68a;
+      --border: rgba(250, 204, 21, 0.32);
+    }
+
+    [data-theme="black-gold"] {
+      --bg-primary: #111827;
+      --bg-secondary: #030712;
+      --card-bg: rgba(255, 255, 255, 0.06);
+      --accent: #fbbf24;
+      --text-main: #f9fafb;
+      --text-muted: #d1d5db;
+      --border: rgba(251, 191, 36, 0.32);
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #f3f4f6;
+      --bg-secondary: #e5e7eb;
+      --card-bg: #ffffff;
+      --accent: #b91c1c;
+      --text-main: #111827;
+      --text-muted: #4b5563;
+      --border: rgba(185, 28, 28, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: linear-gradient(135deg, var(--bg-primary), var(--bg-secondary));
+      color: var(--text-main);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 頂部標題列：平時極簡乾淨，滑鼠移動時才浮現按鈕 */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 28px;
+      background: rgba(0, 0, 0, 0.25);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      font-size: clamp(1.5rem, 2.5vw, 2.4rem);
+      font-weight: 900;
+      letter-spacing: 4px;
+      color: var(--accent);
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 10px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    body.show-ui .top-actions,
+    body.unlocked-no .top-actions {
+      opacity: 1;
+    }
+
+    .btn-sm {
+      background: var(--card-bg);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-unlock {
+      background: #ef4444;
+      color: #fff;
+      border: none;
+    }
+
+    .btn-unlock.ready {
+      background: #16a34a;
+    }
+
+    /* 16:9 電視主佈局 */
+    .main-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 68% 32%;
+      overflow: hidden;
+    }
+
+    .display-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+
+    .now-label {
+      font-size: clamp(1.8rem, 3.2vw, 3rem);
+      font-weight: 800;
+      color: var(--text-muted);
+      letter-spacing: 8px;
+      margin-bottom: 8px;
+    }
+
+    .current-number {
+      font-size: clamp(10rem, 28vw, 26rem);
+      font-weight: 900;
+      line-height: 0.92;
+      color: var(--accent);
+      text-shadow: 0 10px 32px rgba(0, 0, 0, 0.48);
+      font-variant-numeric: tabular-nums;
+      transition: transform 0.2s ease, color 0.2s ease;
+    }
+
+    .current-number.flash {
+      transform: scale(1.07);
+      color: #ffffff;
+    }
+
+    /* 數字輸入預覽框（用數字鍵盤打字時才顯示） */
+    .numpad-overlay {
+      position: absolute;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.85);
+      border: 2px solid var(--accent);
+      border-radius: 14px;
+      padding: 10px 28px;
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: var(--accent);
+      letter-spacing: 4px;
+      display: none;
+    }
+
+    .numpad-overlay.visible {
+      display: block;
+    }
+
+    /* 右側欄：時鐘與已叫號碼 */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      gap: 20px;
+      overflow: hidden;
+    }
+
+    .clock-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      text-align: center;
+    }
+
+    .clock-time {
+      font-size: clamp(2.2rem, 4vw, 3.6rem);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+    }
+
+    .clock-date {
+      font-size: 1.15rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .history-card {
+      flex: 1;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .history-title {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+
+    .history-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .history-item {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 8px;
+      text-align: center;
+      font-size: clamp(1.8rem, 3vw, 2.8rem);
+      font-weight: 900;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 跑馬燈 */
+    .marquee-bar {
+      background: rgba(0, 0, 0, 0.58);
+      color: var(--accent);
+      padding: 8px 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      overflow: hidden;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .marquee-text {
+      display: inline-block;
+      padding-left: 100%;
+      animation: scroll-left 22s linear infinite;
+    }
+
+    @keyframes scroll-left {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* 設定視窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: #1f2937;
+      color: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal h2 { color: #facc15; font-size: 1.35rem; }
+    .field label { display: block; font-size: 0.9rem; margin-bottom: 4px; color: #d1d5db; }
+    .field input, .field select {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #4b5563;
+      background: #111827;
+      color: #fff;
+      font-size: 1rem;
+    }
+
+    .shortcut-box {
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      line-height: 1.65;
+      color: #e5e7eb;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body data-theme="red-gold" class="unlocked-no">
+
+  <div class="top-bar">
+    <div class="brand" id="brandTitle">香港發財燒臘</div>
+    <div class="top-actions">
+      <button class="btn-sm btn-unlock" id="unlockBtn" onclick="unlockAudio(true)">🔇 點此啟用音效</button>
+      <button class="btn-sm" onclick="toggleFullscreen()">⛶ 全螢幕 (F)</button>
+      <button class="btn-sm" onclick="openSettings()">⚙️ 設定</button>
+    </div>
+  </div>
+
+  <div class="main-layout">
+    <div class="display-panel">
+      <div class="now-label">目前取餐號碼</div>
+      <div class="current-number" id="currentNumber">001</div>
+      <div class="numpad-overlay" id="numpadOverlay">輸入：</div>
+    </div>
+
+    <div class="side-panel">
+      <div class="clock-card">
+        <div class="clock-time" id="clockTime">00:00:00</div>
+        <div class="clock-date" id="clockDate">載入中...</div>
+      </div>
+      <div class="history-card">
+        <div class="history-title">已叫號碼</div>
+        <div class="history-list" id="historyList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="marquee-bar">
+    <div class="marquee-text" id="marqueeText">歡迎光臨！請憑號碼單依序取餐，謝謝您的耐心等候。</div>
+  </div>
+
+  <!-- 設定與快捷鍵說明 -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>系統設定</h2>
+      <div class="field">
+        <label>店名標題</label>
+        <input type="text" id="inputBrand" />
+      </div>
+      <div class="field">
+        <label>底部跑馬燈文字</label>
+        <input type="text" id="inputMarquee" />
+      </div>
+      <div class="field">
+        <label>畫面主題</label>
+        <select id="inputTheme">
+          <option value="red-gold">喜氣深紅金</option>
+          <option value="black-gold">經典黑金</option>
+          <option value="light">明亮白底</option>
+        </select>
+      </div>
+      <div class="shortcut-box">
+        <b>無線數字小鍵盤操作說明：</b><br>
+        • <b>+</b> 或 <b>Space</b>：下一號並叫號<br>
+        • <b>-</b> 或 <b>←</b>：上一號並叫號<br>
+        • <b>*</b> 或 <b>R</b>：重呼目前號碼<br>
+        • <b>直接按數字鍵＋Enter</b>：指定跳號（例：按 2 5 Enter 叫 025）<br>
+        • <b>F</b>：切換全螢幕電視模式
+      </div>
+      <div class="modal-actions">
+        <button class="btn-sm" onclick="testSound()">🔊 測試聲音</button>
+        <button class="btn-sm" style="background:#b91c1c;" onclick="resetQueue()">歸零</button>
+        <button class="btn-sm" onclick="closeSettings()">取消</button>
+        <button class="btn-sm" style="background:#facc15;color:#111;" onclick="saveSettings()">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      current: 1,
+      history: [],
+      brand: '香港發財燒臘',
+      marquee: '歡迎光臨！請憑號碼單依序取餐，謝謝您的耐心等候。',
+      theme: 'red-gold',
+      audioUnlocked: false
+    };
+
+    let audioCtx = null;
+    let selectedVoice = null;
+    let uiTimer = null;
+    let numBuffer = '';
+    let numTimer = null;
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('queueAppTV') || '{}');
+        if (typeof saved.current === 'number') state.current = saved.current;
+        if (Array.isArray(saved.history)) state.history = saved.history;
+        if (saved.brand) state.brand = saved.brand;
+        if (saved.marquee) state.marquee = saved.marquee;
+        if (saved.theme) state.theme = saved.theme;
+      } catch (e) {}
+      render();
+    }
+
+    function saveState() {
+      localStorage.setItem('queueAppTV', JSON.stringify({
+        current: state.current,
+        history: state.history.slice(0, 8),
+        brand: state.brand,
+        marquee: state.marquee,
+        theme: state.theme
+      }));
+    }
+
+    function formatNum(n) {
+      return String(n).padStart(3, '0');
+    }
+
+    function render() {
+      document.body.setAttribute('data-theme', state.theme);
+      document.getElementById('brandTitle').textContent = state.brand;
+      document.getElementById('marqueeText').textContent = state.marquee;
+      document.getElementById('currentNumber').textContent = formatNum(state.current);
+
+      const listEl = document.getElementById('historyList');
+      listEl.innerHTML = '';
+      state.history.slice(0, 6).forEach(num => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        div.textContent = formatNum(num);
+        listEl.appendChild(div);
+      });
+    }
+
+    function pickBestChineseVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+      const priorities = [
+        v => /^zh[-_]TW$/i.test(v.lang) && /hsiaochen|yating|meijia|taiwan/i.test(v.name),
+        v => /^zh[-_]TW$/i.test(v.lang),
+        v => /^zh[-_]HK$/i.test(v.lang),
+        v => /^zh[-_]CN$/i.test(v.lang),
+        v => /^zh/i.test(v.lang)
+      ];
+      for (const fn of priorities) {
+        const found = voices.find(fn);
+        if (found) {
+          selectedVoice = found;
+          return found;
+        }
+      }
+      return null;
+    }
+
+    if ('speechSynthesis' in window) {
+      pickBestChineseVoice();
+      window.speechSynthesis.onvoiceschanged = pickBestChineseVoice;
+    }
+
+    function unlockAudio(playTest = false) {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      if (audioCtx) {
+        const buf = audioCtx.createBuffer(1, 1, 22050);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(audioCtx.destination);
+        src.start(0);
+      }
+      if ('speechSynthesis' in window) {
+        pickBestChineseVoice();
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance('');
+        u.lang = 'zh-TW';
+        u.volume = 0;
+        window.speechSynthesis.speak(u);
+      }
+      state.audioUnlocked = true;
+      document.body.classList.remove('unlocked-no');
+      const btn = document.getElementById('unlockBtn');
+      btn.textContent = '🔊 音效已啟用';
+      btn.classList.add('ready');
+      if (playTest) playDingDong(() => speakText('叫號系統聲音已啟用'));
+    }
+
+    function playDingDong(cb) {
+      if (!state.audioUnlocked) unlockAudio(false);
+      if (!audioCtx) { if (cb) cb(); return; }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      [
+        { freq: 659.25, start: 0, dur: 0.35 },
+        { freq: 523.25, start: 0.28, dur: 0.55 }
+      ].forEach(n => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(n.freq, now + n.start);
+        gain.gain.setValueAtTime(0.001, now + n.start);
+        gain.gain.exponentialRampToValueAtTime(0.5, now + n.start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + n.start);
+        osc.stop(now + n.start + n.dur);
+      });
+      if (cb) setTimeout(cb, 750);
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      setTimeout(() => {
+        const u = new SpeechSynthesisUtterance(text);
+        const v = pickBestChineseVoice();
+        if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'zh-TW'; }
+        u.rate = 0.92;
+        u.volume = 1.0;
+        window.speechSynthesis.speak(u);
+      }, 100);
+    }
+
+    function announce(num) {
+      const el = document.getElementById('currentNumber');
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 350);
+      playDingDong(() => speakText(`請，${num} 號，取餐`));
+    }
+
+    function nextNumber() {
+      state.history.unshift(state.current);
+      state.history = state.history.filter((v, i, a) => a.indexOf(v) === i).slice(0, 8);
+      state.current += 1;
+      saveState();
+      render();
+      announce(state.current);
+    }
+
+    function prevNumber() {
+      if (state.current > 1) {
+        state.current -= 1;
+        saveState();
+        render();
+        announce(state.current);
+      }
+    }
+
+    function repeatNumber() {
+      announce(state.current);
+    }
+
+    function jumpTo(num) {
+      if (num > 0) {
+        state.history.unshift(state.current);
+        state.history = state.history.filter((v, i, a) => a.indexOf(v) === i).slice(0, 8);
+        state.current = num;
+        saveState();
+        render();
+        announce(state.current);
+      }
+    }
+
+    function showNumBuffer() {
+      const box = document.getElementById('numpadOverlay');
+      if (numBuffer) {
+        box.textContent = `輸入：${numBuffer}`;
+        box.classList.add('visible');
+      } else {
+        box.classList.remove('visible');
+      }
+    }
+
+    // 滑鼠移動才短暫顯示右上角設定按鈕
+    document.addEventListener('mousemove', () => {
+      document.body.classList.add('show-ui');
+      clearTimeout(uiTimer);
+      uiTimer = setTimeout(() => document.body.classList.remove('show-ui'), 2500);
+    });
+
+    // 全螢幕切換
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    // 專為無線數字小鍵盤設計的按鍵監聽
+    document.addEventListener('keydown', e => {
+      if (document.getElementById('settingsModal').classList.contains('open')) return;
+
+      // 數字鍵 0-9：累積輸入指定號碼
+      if (/^[0-9]$/.test(e.key)) {
+        numBuffer = (numBuffer + e.key).slice(-3);
+        showNumBuffer();
+        clearTimeout(numTimer);
+        numTimer = setTimeout(() => { numBuffer = ''; showNumBuffer(); }, 4000);
+        return;
+      }
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (numBuffer) {
+          const target = parseInt(numBuffer, 10);
+          numBuffer = '';
+          showNumBuffer();
+          jumpTo(target);
+        } else {
+          nextNumber();
+        }
+        return;
+      }
+
+      if (e.key === '+' || e.code === 'Space') {
+        e.preventDefault();
+        numBuffer = '';
+        showNumBuffer();
+        nextNumber();
+      } else if (e.key === '-' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        numBuffer = '';
+        showNumBuffer();
+        prevNumber();
+      } else if (e.key === '*' || e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        numBuffer = '';
+        showNumBuffer();
+        repeatNumber();
+      } else if (e.key === 'Backspace' || e.key === 'Escape') {
+        numBuffer = '';
+        showNumBuffer();
+      } else if (e.key.toLowerCase() === 'f') {
+        toggleFullscreen();
+      }
+    });
+
+    function testSound() { unlockAudio(false); announce(state.current); }
+    function openSettings() {
+      document.getElementById('inputBrand').value = state.brand;
+      document.getElementById('inputMarquee').value = state.marquee;
+      document.getElementById('inputTheme').value = state.theme;
+      document.getElementById('settingsModal').classList.add('open');
+    }
+    function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+    function saveSettings() {
+      state.brand = document.getElementById('inputBrand').value.trim() || state.brand;
+      state.marquee = document.getElementById('inputMarquee').value.trim() || state.marquee;
+      state.theme = document.getElementById('inputTheme').value;
+      saveState();
+      render();
+      closeSettings();
+    }
+    function resetQueue() {
+      if (confirm('確定要將號碼歸零嗎？')) {
+        state.current = 1;
+        state.history = [];
+        saveState();
+        render();
+        closeSettings();
+      }
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clockTime').textContent = now.toLocaleTimeString('zh-TW', { hour12: false });
+      document.getElementById('clockDate').textContent = now.toLocaleDateString('zh-TW', {
+        year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short'
+      });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+    loadState();
+  </script>
+</body>
+</html>
